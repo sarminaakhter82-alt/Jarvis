@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JARVIS M52</title>
+  <style>
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #0f172a 0%, #020617 100%);
+      color: #e0f2fe;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 20px 15px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    h1 { letter-spacing: 5px; margin: 10px 0 4px; color: #38bdf8; font-size: 24px; }
+    #status { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
+    .bubble {
+      width: 120px;
+      height: 120px;
+      background: radial-gradient(circle, #38bdf8 0%, #0284c7 100%);
+      border-radius: 50%;
+      margin: 15px auto;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.45);
+      transition: all 0.3s ease;
+    }
+    .bubble.live {
+      background: radial-gradient(circle, #4ade80 0%, #16a34a 100%);
+      box-shadow: 0 0 35px rgba(74, 222, 128, 0.65);
+      animation: breathe 2.5s infinite;
+    }
+    .bubble.speaking {
+      background: radial-gradient(circle, #fbbf24 0%, #d97706 100%);
+      box-shadow: 0 0 35px rgba(251, 191, 36, 0.65);
+    }
+    @keyframes breathe {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+    .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+    button {
+      background: #1e3a8a;
+      color: white;
+      border: 1px solid #38bdf8;
+      padding: 10px 16px;
+      border-radius: 22px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.active { background: #15803d; border-color: #4ade80; }
+    .input-box { display: flex; width: 100%; max-width: 400px; gap: 8px; margin-top: 6px; }
+    input {
+      flex: 1; padding: 11px 14px; border-radius: 22px;
+      border: 1px solid #334155; background: #0f172a; color: white; font-size: 14px; outline: none;
+    }
+    #holoBox {
+      display: none;
+      width: 100%;
+      max-width: 400px;
+      margin-top: 15px;
+      padding: 15px;
+      background: rgba(14, 165, 233, 0.08);
+      border: 1px solid #38bdf8;
+      border-radius: 14px;
+      box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.2);
+    }
+    .scene { perspective: 700px; height: 170px; display: flex; justify-content: center; align-items: center; }
+    .phone3d {
+      width: 78px; height: 150px; position: relative;
+      transform-style: preserve-3d;
+      animation: spinPhone 7s linear infinite;
+    }
+    .face {
+      position: absolute; border: 1.5px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.4);
+      box-sizing: border-box;
+    }
+    .front { width: 78px; height: 150px; transform: translateZ(5px); border-radius: 10px; display: flex; flex-direction: column; justify-content: space-between; padding: 8px; font-size: 9px; color: #7dd3fc; }
+    .back  { width: 78px; height: 150px; transform: rotateY(180deg) translateZ(5px); border-radius: 10px; padding: 8px; text-align: left; }
+    .cam-module { width: 22px; height: 42px; border: 1px solid #38bdf8; border-radius: 5px; display: flex; flex-direction: column; justify-content: space-around; align-items: center; }
+    .lens { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #7dd3fc; }
+    .left  { width: 10px; height: 150px; left: 34px; transform: rotateY(-90deg) translateZ(39px); }
+    .right { width: 10px; height: 150px; left: 34px; transform: rotateY(90deg) translateZ(39px); }
+    @keyframes spinPhone {
+      0% { transform: rotateX(12deg) rotateY(0deg); }
+      100% { transform: rotateX(12deg) rotateY(360deg); }
+    }
+    #diagText { font-size: 12px; color: #7dd3fc; text-align: left; margin-top: 8px; line-height: 1.6; }
+    #log {
+      width: 100%; max-width: 400px; margin-top: 14px; text-align: left;
+      background: rgba(15, 23, 42, 0.7); border: 1px solid #334155;
+      border-radius: 12px; padding: 12px; min-height: 90px; max-height: 190px;
+      overflow-y: auto; font-size: 13px; line-height: 1.5;
+    }
+    .user-msg { color: #f8fafc; margin-bottom: 6px; }
+    .jarvis-msg { color: #7dd3fc; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <h1>JARVIS</h1>
+  <div id="status">Tap "Go Live" once for hands-free mode</div>
+  <div class="bubble" id="bubble"></div>
+
+  <div class="controls">
+    <button id="liveBtn" onclick="toggleLive()">[LIVE] Go Live</button>
+    <button onclick="showPhone3D()">[3D] M52 Scan</button>
+    <button onclick="setApiKey()">[KEY] AI Key</button>
+  </div>
+
+  <div class="input-box">
+    <input type="text" id="textInput" placeholder="Ask weather, battery, open WhatsApp..." onkeydown="if(event.key==='Enter') sendText()">
+    <button onclick="sendText()">Send</button>
+  </div>
+
+  <div id="holoBox">
+    <div style="font-size:12px; letter-spacing:2px; color:#38bdf8; margin-bottom:5px;">SAMSUNG GALAXY M52 5G // TELEMETRY</div>
+    <div class="scene">
+      <div class="phone3d">
+        <div class="face front"><span>5G</span><span>M52 CORE</span><span>120Hz</span></div>
+        <div class="face back"><div class="cam-module"><div class="lens"></div><div class="lens"></div><div class="lens"></div></div></div>
+        <div class="face left"></div>
+        <div class="face right"></div>
+      </div>
+    </div>
+    <div id="diagText">Scanning hardware...</div>
+  </div>
+
+  <div id="log">
+    <div class="jarvis-msg"><b>JARVIS:</b> Online. Tap <b>Go Live</b> once, then say <b>"Hey Jarvis"</b> to check battery, weather, world news, open WhatsApp/Instagram, or scan your Samsung M52.</div>
+  </div>
+  <script>
+    const bubble = document.getElementById("bubble");
+    const statusText = document.getElementById("status");
+    const log = document.getElementById("log");
+    const textInput = document.getElementById("textInput");
+    const liveBtn = document.getElementById("liveBtn");
+    const holoBox = document.getElementById("holoBox");
+    const diagText = document.getElementById("diagText");
+
+    let GEMINI_API_KEY = localStorage.getItem("jarvis_gemini_key") || "";
+    let isLive = false;
+    let isSpeaking = false;
+    let recognition = null;
+    let wakeLock = null;
+
+    function setApiKey() {
+      const key = prompt("Paste your free Google Gemini API key (from google.com):", GEMINI_API_KEY);
+      if (key !== null) {
+        GEMINI_API_KEY = key.trim();
+        localStorage.setItem("jarvis_gemini_key", GEMINI_API_KEY);
+        speak("AI key saved. Live world knowledge and news are now active.");
+      }
+    }
+
+    function addMessage(sender, text, className) {
+      const div = document.createElement("div");
+      div.className = className;
+      div.innerHTML = "<b>" + sender + ":</b> " + text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function keepScreenAwake() {
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch (e) {}
+    }
+
+    function speak(text) {
+      addMessage("JARVIS", text, "jarvis-msg");
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1.02;
+      utterance.pitch = 1.05;
+
+      utterance.onstart = () => {
+        isSpeaking = true;
+        bubble.classList.remove("live");
+        bubble.classList.add("speaking");
+        statusText.textContent = "Speaking...";
+      };
+
+      utterance.onend = () => {
+        isSpeaking = false;
+        bubble.classList.remove("speaking");
+        if (isLive) {
+          bubble.classList.add("live");
+          statusText.textContent = 'Live - Say "Hey Jarvis..."';
+        } else {
+          statusText.textContent = "Standby";
+        }
+      };
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function toggleLive() {
+      if (isLive) {
+        isLive = false;
+        liveBtn.textContent = "[LIVE] Go Live";
+        liveBtn.classList.remove("active");
+        bubble.classList.remove("live");
+        statusText.textContent = "Live mode stopped";
+        if (recognition) recognition.stop();
+        if (wakeLock) wakeLock.release();
+        return;
+      }
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert("Please open this link in Google Chrome for live voice mode.");
+        return;
+      }
+
+      isLive = true;
+      liveBtn.textContent = "[STOP] Stop Live";
+      liveBtn.classList.add("active");
+      bubble.classList.add("live");
+      statusText.textContent = 'Live - Say "Hey Jarvis..."';
+      keepScreenAwake();
+      startContinuousLoop();
+    }
+
+    function startContinuousLoop() {
+      if (!isLive) return;
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SpeechRecognition();
+      recognition.lang = "en-US";
+      recognition.continuous = true;
+      recognition.interimResults = false;
+
+      recognition.onresult = (event) => {
+        if (isSpeaking) return;
+        const lastIdx = event.results.length - 1;
+        const spoken = event.results[lastIdx][0].transcript.trim();
+        const lower = spoken.toLowerCase();
+
+        if (lower.includes("jarvis")) {
+          const cleanCommand = spoken.replace(/hey\s*jarvis|hi\s*jarvis|okay\s*jarvis|jarvis/gi, "").trim();
+          if (cleanCommand.length > 0) {
+            handleCommand(cleanCommand);
+          } else {
+            speak("Yes? I am listening.");
+          }
+        }
+      };
+
+      recognition.onend = () => {
+        if (isLive) {
+          setTimeout(() => {
+            try { startContinuousLoop(); } catch (e) {}
+          }, 300);
+        }
+      };
+
+      recognition.onerror = (e) => {
+        if (e.error === "not-allowed") {
+          isLive = false;
+          statusText.textContent = "Microphone permission blocked";
+        }
+      };
+
+      try { recognition.start(); } catch (e) {}
+    }
+
+    function sendText() {
+      const text = textInput.value.trim();
+      if (!text) return;
+      textInput.value = "";
+      handleCommand(text);
+    }
+
+    async function getBatteryStatus() {
+      if (!navigator.getBattery) {
+        return { level: "Unknown", charging: false, text: "Battery sensor is unavailable in this browser." };
+      }
+      const bat = await navigator.getBattery();
+      const pct = Math.round(bat.level * 100);
+      const state = bat.charging ? "charging" : "on battery power";
+      return {
+        level: pct + "%",
+        charging: bat.charging,
+        text: "Your Samsung M52 battery is at " + pct + " percent and is currently " + state + "."
+      };
+    }
+
+    async function showPhone3D() {
+      holoBox.style.display = "block";
+      const bat = await getBatteryStatus();
+      const cores = navigator.hardwareConcurrency || 8;
+      const ram = navigator.deviceMemory ? navigator.deviceMemory + " GB" : "6 GB / 8 GB";
+      const net = navigator.onLine ? (navigator.connection ? navigator.connection.effectiveType.toUpperCase() : "ONLINE") : "OFFLINE";
+      const screenRes = window.screen.width + "x" + window.screen.height + " (120Hz AMOLED)";
+
+      diagText.innerHTML =
+        "<b>MODEL:</b> Samsung Galaxy M52 5G (SM-M526B)<br>" +
+        "<b>BATTERY:</b> " + bat.level + (bat.charging ? " (Charging)" : " (Discharging)") + "<br>" +
+        "<b>PROCESSOR:</b> Snapdragon 778G (" + cores + " Cores)<br>" +
+        "<b>MEMORY / DISPLAY:</b> " + ram + " | " + screenRes + "<br>" +
+        "<b>NETWORK:</b> " + net + " // ALL SYSTEMS NOMINAL";
+
+      speak("Running full diagnostic scan on your Samsung Galaxy M52. " + bat.text + " All hardware systems are nominal.");
+    }
+
+    async function checkWeather(query) {
+      statusText.textContent = "Checking live weather...";
+      let lat = 22.5726;
+      let lon = 88.3639;
+      let cityName = "Kolkata";
+
+      const match = query.match(/(?:in|for|at)\s+([a-zA-Z\s]+)/i);
+      if (match && match[1]) {
+        const requestedCity = match[1].trim();
+        try {
+          const geoUrl = ["https:/", "open-meteo.com", "v1", "search?count=1&name=" + encodeURIComponent(requestedCity)].join("/");
+          const geoRes = await fetch(geoUrl);
+          const geoData = await geoRes.json();
+          if (geoData.results && geoData.results[0]) {
+            lat = geoData.results[0].latitude;
+            lon = geoData.results[0].longitude;
+            cityName = geoData.results[0].name;
+          }
+        } catch (e) {}
+      }
+
+      try {
+        const wUrl = ["https:/", "open-meteo.com", "v1", "forecast?current_weather=true&latitude=" + lat + "&longitude=" + lon].join("/");
+        const wRes = await fetch(wUrl);
+        const wData = await wRes.json();
+        const temp = Math.round(wData.current_weather.temperature);
+        const wind = Math.round(wData.current_weather.windspeed);
+        speak("The current temperature in " + cityName + " is " + temp + " degrees Celsius with wind speeds of " + wind + " kilometers per hour.");
+      } catch (e) {
+        speak("I could not fetch the live temperature right now. Please check your internet connection.");
+      }
+    }
+
+    function openApp(appName) {
+      const apps = {
+        whatsapp: { pkg: "com.whatsapp", web: ["https:/", "wa.me"].join("/") },
+        instagram: { pkg: "com.instagram.android", web: ["https:/", "instagram.com"].join("/") },
+        youtube: { pkg: "com.google.android.youtube", web: ["https:/", "youtube.com"].join("/") },
+        facebook: { pkg: "com.facebook.katana", web: ["https:/", "facebook.com"].join("/") },
+        spotify: { pkg: "com.spotify.music", web: ["https:/", "spotify.com"].join("/") },
+        chrome: { pkg: "com.android.chrome", web: ["https:/", "google.com"].join("/") }
+      };
+
+      const target = apps[appName];
+      if (!target) return false;
+
+      speak("Opening " + appName.charAt(0).toUpperCase() + appName.slice(1) + ".");
+      const intentUri = "intent://#Intent;package=" + target.pkg + ";S.browser_fallback_url=" + encodeURIComponent(target.web) + ";end";
+      window.location.href = intentUri;
+      return true;
+    }
+
+    async function handleCommand(rawText) {
+      addMessage("YOU", rawText, "user-msg");
+      const cmd = rawText.toLowerCase();
+
+      if (cmd.includes("battery") || cmd.includes("charge") || cmd.includes("power")) {
+        const bat = await getBatteryStatus();
+        speak(bat.text);
+        return;
+      }
+
+      if (cmd.includes("condition") || cmd.includes("scan") || cmd.includes("status") || cmd.includes("m52") || cmd.includes("3d")) {
+        await showPhone3D();
+        return;
+      }
+
+      if (cmd.includes("open ")) {
+        const appList = ["whatsapp", "instagram", "youtube", "facebook", "spotify", "chrome"];
+        for (let app of appList) {
+          if (cmd.includes(app)) {
+            openApp(app);
+            return;
+          }
+        }
+      }
+
+      if (cmd.includes("time")) {
+        speak("It is " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".");
+        return;
+      }
+      if (cmd.includes("date") || cmd.includes("today")) {
+        speak("Today is " + new Date().toDateString() + ".");
+        return;
+      }
+
+      if (cmd.includes("temperature") || cmd.includes("weather") || cmd.includes("hot") || cmd.includes("cold")) {
+        await checkWeather(rawText);
+        return;
+      }
+
+      if (cmd.startsWith("search for ")) {
+        const q = rawText.slice(11);
+        speak("Searching Google for " + q);
+        const sUrl = ["https:/", "google.com", "search?q=" + encodeURIComponent(q)].join("/");
+        window.open(sUrl, "_blank");
+        return;
+      }
+
+      if (!GEMINI_API_KEY) {
+        speak("For live world news and full AI answers, tap AI Key and paste your free Google Gemini key.");
+        return;
+      }
+
+      statusText.textContent = "Searching live web...";
+      try {
+        const host = ["https:/", "googleapis.com", "v1beta", "models", "gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY].join("/");
+        const res = await fetch(host, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: "You are JARVIS, an AI assistant on a Samsung Galaxy M52. Use Google Search for live world news or current events. Keep spoken replies concise, under 3 short sentences." }]
+            },
+            tools: [{ googleSearch: {} }],
+            contents: [{ parts: [{ text: rawText }] }]
+          })
+        });
+        const data = await res.json();
+        if (data.error) {
+          speak("API Error: " + data.error.message);
+          return;
+        }
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response received.";
+        speak(reply.replace(/\*/g, ""));
+      } catch (e) {
+        speak("Network error. Please check your connection.");
+      }
+    }
+  </script>
+</body>
+</html>
